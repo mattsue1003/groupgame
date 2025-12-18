@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>長者運動大富翁</title>
+    
+    <!-- 引入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 引入 Babel 用於解析 JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- 自定義樣式 -->
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            background-color: #f3f4f6;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 動畫效果 */
+        @keyframes bounce-slow {
+            0%, 100% { transform: translateY(-5%); }
+            50% { transform: translateY(5%); }
+        }
+        .animate-bounce-slow {
+            animation: bounce-slow 3s infinite;
+        }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 簡易圖示元件 (SVG) ---
+        // 為了讓單一 HTML 檔案能運作，我們直接內嵌 SVG，不依賴外部 Icon 庫的編譯
+        const Icon = ({ path, color = "currentColor", size = 24, className = "" }) => (
+            <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                width={size} 
+                height={size} 
+                viewBox="0 0 24 24" 
+                fill="none" 
+                stroke={color} 
+                strokeWidth="2" 
+                strokeLinecap="round" 
+                strokeLinejoin="round" 
+                className={className}
+            >
+                {path}
+            </svg>
+        );
+
+        // 圖示路徑定義
+        const Icons = {
+            Star: (props) => <Icon {...props} path={<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>} />,
+            Activity: (props) => <Icon {...props} path={<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>} />,
+            Brain: (props) => <Icon {...props} path={<><path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/><path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/></>} />,
+            Heart: (props) => <Icon {...props} path={<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>} />,
+            Trophy: (props) => <Icon {...props} path={<><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path><path d="M4 22h16"></path><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path></>} />,
+            Volume2: (props) => <Icon {...props} path={<><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></>} />,
+            Zap: (props) => <Icon {...props} path={<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>} />,
+            Shield: (props) => <Icon {...props} path={<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>} />,
+            Sparkles: (props) => <Icon {...props} path={<><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"></path><path d="M5 3v4"></path><path d="M9 5H5"></path><path d="M19 21v-4"></path><path d="M15 19h4"></path></>} />,
+            Footprints: (props) => <Icon {...props} path={<><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 11 3.8 11 8c0 1.25-.5 2.5-2 2.5-1.11 0-1 1.11-1 2v2a6 6 0 0 0 6 6v2a8 8 0 0 1-8-8c0-1.1 0-2.43 0-2.43Z"></path><path d="M16 16v-2.38c0-2.12-1.03-3.12-1-5.62.03-2.72 1.49-6 4.5-6C21.37 2 23 3.8 23 8c0 1.25-.5 2.5-2 2.5-1.11 0-1 1.11-1 2v2a6 6 0 0 0 6 6v2a8 8 0 0 1-8-8c0-1.1 0-2.43 0-2.43Z"></path></>} />,
+            Music: (props) => <Icon {...props} path={<><path d="M9 18V5l12-2v13"></path><circle cx="6" cy="18" r="3"></circle><circle cx="18" cy="16" r="3"></circle></>} />,
+            Coffee: (props) => <Icon {...props} path={<><path d="M17 8h1a4 4 0 1 1 0 8h-1"></path><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"></path><line x1="6" y1="1" x2="6" y2="4"></line><line x1="10" y1="1" x2="10" y2="4"></line><line x1="14" y1="1" x2="14" y2="4"></line></>} />,
+            Smile: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></>} />,
+            Sun: (props) => <Icon {...props} path={<><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></>} />,
+            CheckCircle: (props) => <Icon {...props} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></>} />,
+            Play: (props) => <Icon {...props} path={<polygon points="5 3 19 12 5 21 5 3"></polygon>} />,
+            RotateCcw: (props) => <Icon {...props} path={<><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 12"></path><path d="M3 3v9h9"></path></>} />,
+            Users: (props) => <Icon {...props} path={<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></>} />,
+        };
+
+
+        // --- 遊戲資料設定 ---
+
+        const GAME_TILES = [
+            { id: 0, type: 'start', label: '起點', points: 0, icon: <Icons.Star className="w-6 h-6" />, desc: '經過領取 50 分！', color: 'bg-yellow-400 border-yellow-500' },
+            { id: 1, type: 'exercise', label: '上肢運動', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '雙手向上舉高，像摘蘋果一樣，做 10 次！', color: 'bg-blue-100 border-blue-200' },
+            { id: 2, type: 'quiz', label: '腦力激盪', points: 30, icon: <Icons.Brain className="w-6 h-6" />, desc: '請說出 3 種紅色的水果！', color: 'bg-purple-100 border-purple-200' },
+            { id: 3, type: 'chance', label: '好運氣', points: 50, icon: <Icons.Sparkles className="w-6 h-6" />, desc: '大家看起來很有精神，這組直接加 50 分！', color: 'bg-yellow-100 border-yellow-300' },
+            { id: 4, type: 'exercise', label: '肩膀放鬆', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '肩膀向前轉 5 圈，再向後轉 5 圈。', color: 'bg-blue-100 border-blue-200' },
+            { id: 5, type: 'social', label: '愛的鼓勵', points: 10, icon: <Icons.Heart className="w-6 h-6" />, desc: '跟你的右邊隊友擊掌或比個讚！', color: 'bg-pink-100 border-pink-200' },
+            { id: 6, type: 'exercise', label: '踏步運動', points: 20, icon: <Icons.Footprints className="w-6 h-6" />, desc: '原地踏步 20 下，手要擺動喔！', color: 'bg-blue-100 border-blue-200' },
+            { id: 7, type: 'quiz', label: '猜猜歌名', points: 30, icon: <Icons.Music className="w-6 h-6" />, desc: '老師哼一首歌，猜猜是什麼歌？', color: 'bg-purple-100 border-purple-200' },
+            { id: 8, type: 'chance', label: '休息站', points: 10, icon: <Icons.Coffee className="w-6 h-6" />, desc: '深呼吸三次，休息一下，加 10 分。', color: 'bg-green-100 border-green-200' },
+            { id: 9, type: 'exercise', label: '握力練習', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '雙手用力握拳，再用力張開，做 10 次。', color: 'bg-blue-100 border-blue-200' },
+            { id: 10, type: 'bonus', label: '大獎勵', points: 100, icon: <Icons.Trophy className="w-6 h-6" />, desc: '恭喜！這是一個超級寶箱，獲得 100 分！', color: 'bg-red-100 border-red-300' },
+            { id: 11, type: 'exercise', label: '拍手功', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '向前拍手 5 下，向頭上拍手 5 下。', color: 'bg-blue-100 border-blue-200' },
+            { id: 12, type: 'quiz', label: '算數時間', points: 40, icon: <Icons.Brain className="w-6 h-6" />, desc: '100 減 7 是多少？', color: 'bg-purple-100 border-purple-200' },
+            { id: 13, type: 'social', label: '大笑瑜珈', points: 20, icon: <Icons.Smile className="w-6 h-6" />, desc: '大家一起大聲「哈！哈！哈！」三聲。', color: 'bg-pink-100 border-pink-200' },
+            { id: 14, type: 'exercise', label: '抬腿運動', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '坐在椅子上，左右腳輪流抬起，各 10 次。', color: 'bg-blue-100 border-blue-200' },
+            { id: 15, type: 'chance', label: '機會命運', points: -10, icon: <Icons.Zap className="w-6 h-6" />, desc: '哎呀！不小心踩到香蕉皮，扣 10 分 (也可以表演個鬼臉抵銷)。', color: 'bg-gray-200 border-gray-300' },
+            { id: 16, type: 'exercise', label: '轉體運動', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '坐在椅子上，身體向左轉，再向右轉，各 5 次。', color: 'bg-blue-100 border-blue-200' },
+            { id: 17, type: 'quiz', label: '記憶考驗', points: 30, icon: <Icons.Brain className="w-6 h-6" />, desc: '請說出昨天晚餐吃了什麼？', color: 'bg-purple-100 border-purple-200' },
+            { id: 18, type: 'card', label: '卡片站', points: 0, icon: <Icons.Sparkles className="w-6 h-6" />, desc: '獲得一張特殊卡片！', color: 'bg-amber-100 border-amber-300' },
+            { id: 19, type: 'exercise', label: '深呼吸', points: 10, icon: <Icons.Activity className="w-6 h-6" />, desc: '閉上眼睛，慢慢深呼吸 5 次。', color: 'bg-green-100 border-green-200' },
+            { id: 20, type: 'social', label: '讚美大會', points: 20, icon: <Icons.Heart className="w-6 h-6" />, desc: '請讚美你的左邊隊友一個優點！', color: 'bg-pink-100 border-pink-200' },
+            { id: 21, type: 'exercise', label: '腳踝運動', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '將腳踝順時針轉 5 圈，再逆時針轉 5 圈。', color: 'bg-blue-100 border-blue-200' },
+            { id: 22, type: 'quiz', label: '常識問答', points: 30, icon: <Icons.Sun className="w-6 h-6" />, desc: '一年有幾個季節？請說出來。', color: 'bg-purple-100 border-purple-200' },
+            { id: 23, type: 'chance', label: '突發狀況', points: -20, icon: <Icons.Zap className="w-6 h-6" />, desc: '糟糕！忘記帶水壺了，扣 20 分。', color: 'bg-gray-200 border-gray-300' },
+            { id: 24, type: 'exercise', label: '伸展運動', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '雙手十指交扣，向上伸展，維持 10 秒。', color: 'bg-blue-100 border-blue-200' },
+            // 新增至 29 格
+            { id: 25, type: 'social', label: '搥背時間', points: 15, icon: <Icons.Heart className="w-6 h-6" />, desc: '幫前面的隊友輕輕搥背 10 下。', color: 'bg-pink-100 border-pink-200' },
+            { id: 26, type: 'exercise', label: '頸部伸展', points: 20, icon: <Icons.Activity className="w-6 h-6" />, desc: '頭慢慢向左倒，再向右倒，放鬆脖子。', color: 'bg-blue-100 border-blue-200' },
+            { id: 27, type: 'quiz', label: '蔬菜點名', points: 30, icon: <Icons.Brain className="w-6 h-6" />, desc: '請說出 3 種綠色的蔬菜！', color: 'bg-purple-100 border-purple-200' },
+            { id: 28, type: 'card', label: '機會卡', points: 0, icon: <Icons.Sparkles className="w-6 h-6" />, desc: '再抽一張卡片！', color: 'bg-amber-100 border-amber-300' },
+        ];
+
+        const BOARD_SIZE = GAME_TILES.length;
+
+        // 攻擊卡片
+        const ATTACK_CARDS = [
+            { id: 'steal_20', name: '順手牽羊', desc: '搶奪指定隊伍 20 分', icon: <Icons.Zap className="w-5 h-5" />, effect: (teams, myIdx, targetIdx) => {
+                const newTeams = [...teams];
+                if (newTeams[targetIdx].score >= 20) {
+                newTeams[targetIdx].score -= 20;
+                newTeams[myIdx].score += 20;
+                return { success: true, msg: `成功從 ${newTeams[targetIdx].name} 搶奪 20 分！`, newTeams };
+                }
+                return { success: false, msg: `${newTeams[targetIdx].name} 分數不足，搶奪失敗！` };
+            }},
+            { id: 'swap_pos', name: '位置交換', desc: '與指定隊伍交換位置', icon: <Icons.RotateCcw className="w-5 h-5" />, effect: (teams, myIdx, targetIdx) => {
+                const newTeams = [...teams];
+                const tempPos = newTeams[myIdx].position;
+                newTeams[myIdx].position = newTeams[targetIdx].position;
+                newTeams[targetIdx].position = tempPos;
+                return { success: true, msg: `與 ${newTeams[targetIdx].name} 交換位置成功！`, newTeams };
+            }},
+        ];
+
+        // 特殊卡片
+        const SPECIAL_CARDS = [
+            { id: 'double_dice', name: '雙倍骰子', desc: '下一次擲骰子點數加倍', icon: <Icons.Sparkles className="w-5 h-5" />, effect: (setDiceMultiplier) => {
+                setDiceMultiplier(2);
+                return { success: true, msg: '下一次擲骰子點數將加倍！' };
+            }},
+            { id: 'add_50', name: '天降甘霖', desc: '直接獲得 50 分', icon: <Icons.Star className="w-5 h-5" />, effect: (teams, myIdx) => {
+                const newTeams = [...teams];
+                newTeams[myIdx].score += 50;
+                return { success: true, msg: '獲得 50 分！', newTeams };
+            }},
+        ];
+
+        // 預設隊伍顏色
+        const TEAM_COLORS = [
+            { name: '紅隊', bg: 'bg-rose-500', text: 'text-rose-600', border: 'border-rose-500', shadow: 'shadow-rose-300' },
+            { name: '藍隊', bg: 'bg-blue-500', text: 'text-blue-600', border: 'border-blue-500', shadow: 'shadow-blue-300' },
+            { name: '綠隊', bg: 'bg-emerald-500', text: 'text-emerald-600', border: 'border-emerald-500', shadow: 'shadow-emerald-300' },
+            { name: '橘隊', bg: 'bg-orange-500', text: 'text-orange-600', border: 'border-orange-500', shadow: 'shadow-orange-300' },
+        ];
+
+        // --- 元件定義 ---
+
+        const SetupScreen = ({ teamInputs, handleTeamInputChange, addTeamInput, removeTeamInput, handleStartGame }) => (
+            <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-amber-50 to-orange-100 p-4 font-sans">
+                <div className="glass-panel p-8 md:p-12 rounded-[2rem] shadow-2xl max-w-lg w-full text-center">
+                    <h1 className="text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-orange-600 to-amber-500 mb-2 tracking-tight">長者運動大富翁</h1>
+                    <p className="text-gray-600 mb-10 text-xl font-medium">動動手、動動腦，健康快樂沒煩惱！</p>
+                    
+                    <div className="space-y-4 mb-10">
+                        <h2 className="text-2xl font-bold text-gray-700 mb-4 flex items-center justify-center gap-2">
+                        <Icons.Users className="w-6 h-6" /> 設定隊伍名稱
+                        </h2>
+                        {teamInputs.map((name, idx) => (
+                        <div key={idx} className="flex gap-3 group">
+                            <div className={`w-12 h-12 flex items-center justify-center rounded-xl text-white font-bold text-xl shadow-md ${TEAM_COLORS[idx % TEAM_COLORS.length].bg}`}>
+                            {idx + 1}
+                            </div>
+                            <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => handleTeamInputChange(idx, e.target.value)}
+                            className="flex-1 p-3 text-xl border-2 border-gray-200 rounded-xl focus:border-orange-500 focus:ring-4 focus:ring-orange-100 outline-none transition-all bg-white/50 focus:bg-white"
+                            placeholder={`請輸入隊伍名稱...`}
+                            />
+                            {teamInputs.length > 2 && (
+                            <button 
+                                onClick={() => removeTeamInput(idx)}
+                                className="p-3 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+                                title="刪除"
+                            >
+                                ✕
+                            </button>
+                            )}
+                        </div>
+                        ))}
+                        {teamInputs.length < 4 && (
+                        <button 
+                            onClick={addTeamInput}
+                            className="w-full py-3 border-2 border-dashed border-orange-300 text-orange-600 font-bold rounded-xl hover:bg-orange-50 transition-all flex items-center justify-center gap-2"
+                        >
+                            + 新增隊伍
+                        </button>
+                        )}
+                    </div>
+
+                    <button
+                        onClick={handleStartGame}
+                        className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-3xl font-bold py-5 px-8 rounded-2xl shadow-xl shadow-orange-200 transform transition active:scale-[0.98] flex items-center justify-center gap-3"
+                    >
+                        <Icons.Play size={32} /> 開始遊戲
+                    </button>
+                </div>
+            </div>
+        );
+
+        const BoardTile = ({ tile, playersHere }) => (
+            <div className={`relative flex flex-col items-center justify-between p-3 rounded-2xl border-b-4 shadow-sm hover:shadow-lg transition-all duration-300 group ${tile.color} min-h-[140px] md:min-h-[160px]`}>
+                <div className="w-full flex justify-between items-start">
+                    <span className="text-xs font-black text-black/30">#{tile.id}</span>
+                    {tile.points !== 0 && (
+                        <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${tile.points > 0 ? 'bg-green-200 text-green-800' : 'bg-red-200 text-red-800'}`}>
+                        {tile.points > 0 ? `+${tile.points}` : tile.points}
+                        </span>
+                    )}
+                </div>
+                
+                <div className="flex flex-col items-center gap-2 mb-4">
+                    <div className="text-gray-700 transform group-hover:scale-110 transition-transform duration-300 bg-white/40 p-2 rounded-full backdrop-blur-sm">
+                        {tile.icon}
+                    </div>
+                    <div className="text-center font-bold text-lg leading-tight text-gray-800 px-1">{tile.label}</div>
+                </div>
+                
+                {/* 棋子顯示區 */}
+                <div className="absolute -bottom-3 flex justify-center w-full px-2">
+                    <div className="flex -space-x-2 bg-white/80 backdrop-blur-sm p-1.5 rounded-full shadow-md border border-gray-100">
+                        {playersHere.length > 0 ? playersHere.map((p) => (
+                        <div 
+                            key={p.id} 
+                            className={`w-8 h-8 rounded-full border-2 border-white shadow-sm ${p.color.bg} flex items-center justify-center text-xs text-white font-bold transform hover:scale-125 hover:z-10 transition-transform cursor-help`}
+                            title={p.name}
+                        >
+                            {p.name[0]}
+                        </div>
+                        )) : <div className="w-8 h-1" />} 
+                    </div>
+                </div>
+            </div>
+        );
+
+        const TaskModal = ({ activeTask, completeTask }) => {
+            if (!activeTask) return null;
+            return (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-[2rem] p-8 max-w-2xl w-full shadow-2xl transform transition-all border-4 border-white ring-4 ring-yellow-200/50 scale-100">
+                        <div className="text-center">
+                            <div className={`inline-flex p-6 rounded-full mb-6 ${activeTask.color} shadow-inner`}>
+                                {React.cloneElement(activeTask.icon, { size: 48, className: "text-gray-800" })}
+                            </div>
+                            
+                            <h2 className="text-4xl md:text-5xl font-black text-gray-800 mb-3 tracking-tight">{activeTask.label}</h2>
+                            <div className="inline-block bg-blue-100 text-blue-700 px-4 py-1 rounded-full text-xl font-bold mb-8">
+                                任務獎勵：{activeTask.points} 分
+                            </div>
+                            
+                            <div className="bg-slate-50 p-8 rounded-3xl border-2 border-dashed border-slate-300 mb-8 relative overflow-hidden">
+                                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400"></div>
+                                <p className="text-3xl md:text-4xl font-bold text-gray-700 leading-relaxed">
+                                {activeTask.desc}
+                                </p>
+                            </div>
+
+                            <button
+                                onClick={() => completeTask(true)}
+                                className="w-full bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white text-2xl font-bold py-5 px-6 rounded-2xl shadow-lg shadow-green-200 flex items-center justify-center gap-3 transform transition active:scale-[0.98]"
+                            >
+                                <Icons.CheckCircle size={32} /> 完成任務
+                            </button>
+                            
+                            <p className="mt-6 text-gray-400 font-medium">請老師確認長者完成動作後點擊按鈕</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const CardModal = ({ showCardModal, setShowCardModal, currentTeam, useCard, teams }) => {
+            if (!showCardModal) return null;
+            const myCards = currentTeam.cards;
+            const otherTeams = teams.filter(t => t.id !== currentTeam.id);
+
+            return (
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-[2rem] max-w-4xl w-full shadow-2xl border border-gray-100 relative overflow-hidden flex flex-col max-h-[90vh]">
+                        <div className={`p-6 ${currentTeam.color.bg} text-white flex justify-between items-center`}>
+                            <h2 className="text-3xl font-bold flex items-center gap-3">
+                                <Icons.Sparkles className="w-8 h-8" />
+                                {currentTeam.name} 的卡片庫
+                            </h2>
+                            <button onClick={() => setShowCardModal(false)} className="bg-white/20 hover:bg-white/30 p-2 rounded-full transition-colors">
+                                ✕
+                            </button>
+                        </div>
+                        
+                        <div className="p-8 overflow-y-auto bg-slate-50 flex-1">
+                            {myCards.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center h-48 text-gray-400">
+                                <div className="text-6xl mb-4">📭</div>
+                                <p className="text-2xl font-bold">目前沒有卡片可以使用</p>
+                                <p>多踩一些「卡片站」來收集吧！</p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                {myCards.map((card, idx) => (
+                                    <div key={idx} className="bg-white p-6 rounded-2xl shadow-md border border-slate-200 hover:border-blue-300 transition-all group">
+                                    <div className="flex items-start gap-4 mb-4">
+                                        <div className={`p-3 rounded-xl ${card.type === 'attack' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+                                        {card.icon}
+                                        </div>
+                                        <div>
+                                        <h3 className="text-xl font-bold text-gray-800">{card.name}</h3>
+                                        <p className="text-gray-500 leading-snug mt-1">{card.desc}</p>
+                                        </div>
+                                    </div>
+                                    
+                                    {card.type === 'attack' ? (
+                                        <div className="mt-4 pt-4 border-t border-gray-100">
+                                        <p className="text-sm font-bold text-gray-500 mb-2 uppercase tracking-wider">選擇攻擊目標</p>
+                                        <div className="flex gap-2 flex-wrap">
+                                            {otherTeams.map(team => (
+                                            <button 
+                                                key={team.id}
+                                                onClick={() => useCard(card, team.id)}
+                                                className={`flex-1 py-2 px-3 rounded-lg text-white font-bold text-sm shadow-sm hover:shadow-md active:scale-95 transition-all ${team.color.bg}`}
+                                            >
+                                                {team.name}
+                                            </button>
+                                            ))}
+                                        </div>
+                                        </div>
+                                    ) : (
+                                        <button 
+                                        onClick={() => useCard(card)}
+                                        className="mt-4 w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-xl shadow-blue-200 shadow-lg active:scale-95 transition-all"
+                                        >
+                                        使用卡片
+                                        </button>
+                                    )}
+                                    </div>
+                                ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const FinishedScreen = ({ teams, resetGame }) => {
+            const sortedTeams = [...teams].sort((a, b) => b.score - a.score);
+            return (
+                <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-b from-yellow-50 to-orange-100 p-4 font-sans">
+                <div className="glass-panel p-8 md:p-12 rounded-[3rem] shadow-2xl max-w-3xl w-full text-center">
+                    <Icons.Trophy className="w-32 h-32 text-yellow-400 mx-auto mb-6 drop-shadow-lg" />
+                    <h2 className="text-6xl font-black text-gray-800 mb-2">遊戲結束！</h2>
+                    <p className="text-xl text-gray-500 mb-10">大家都表現得太棒了！</p>
+                    
+                    <div className="space-y-4 mb-12">
+                    {sortedTeams.map((team, idx) => (
+                        <div key={idx} className={`flex items-center justify-between p-6 rounded-2xl border-2 transition-transform ${idx === 0 ? 'bg-gradient-to-r from-yellow-50 to-orange-50 border-yellow-300 scale-105 shadow-xl z-10' : 'bg-white border-gray-100 shadow-sm hover:bg-gray-50'}`}>
+                        <div className="flex items-center gap-6">
+                            <div className={`w-16 h-16 rounded-2xl ${team.color.bg} flex items-center justify-center text-white font-bold text-3xl shadow-md`}>
+                            {idx + 1}
+                            </div>
+                            <div className="text-left">
+                            <div className="text-3xl font-bold text-gray-800">{team.name}</div>
+                            <div className="text-gray-400 text-lg font-medium">完成 {team.laps} 圈</div>
+                            </div>
+                        </div>
+                        <div className="text-5xl font-black text-transparent bg-clip-text bg-gradient-to-br from-orange-500 to-red-600">
+                            {team.score}
+                        </div>
+                        </div>
+                    ))}
+                    </div>
+
+                    <button
+                    onClick={resetGame}
+                    className="bg-gray-800 hover:bg-gray-900 text-white text-2xl font-bold py-5 px-12 rounded-full shadow-xl flex items-center justify-center gap-3 mx-auto transition-all hover:-translate-y-1"
+                    >
+                    <Icons.RotateCcw /> 重新開始
+                    </button>
+                </div>
+                </div>
+            );
+        };
+
+        // --- 主程式邏輯 ---
+
+        function ElderlyMonopoly() {
+            const [gameState, setGameState] = useState('setup');
+            const [teams, setTeams] = useState([]);
+            const [currentTurn, setCurrentTurn] = useState(0);
+            const [diceValue, setDiceValue] = useState(1);
+            const [isRolling, setIsRolling] = useState(false);
+            const [activeTask, setActiveTask] = useState(null);
+            const [showMessage, setShowMessage] = useState(null);
+            const [diceMultiplier, setDiceMultiplier] = useState(1);
+            const [showCardModal, setShowCardModal] = useState(false);
+            const [teamInputs, setTeamInputs] = useState(['長青組', '活力組']);
+
+            const showTempMessage = (msg) => {
+                setShowMessage(msg);
+                setTimeout(() => setShowMessage(null), 3500);
+            }
+
+            const handleStartGame = () => {
+                const validInputs = teamInputs.filter(t => t.trim() !== '');
+                if (validInputs.length < 2) {
+                    alert("至少需要兩組才能開始遊戲喔！");
+                    return;
+                }
+                
+                const newTeams = validInputs.map((name, index) => ({
+                    id: index,
+                    name: name,
+                    score: 0,
+                    position: 0,
+                    color: TEAM_COLORS[index % TEAM_COLORS.length],
+                    laps: 0,
+                    cards: [
+                        ...ATTACK_CARDS.map(c => ({...c, type: 'attack'})),
+                        ...SPECIAL_CARDS.map(c => ({...c, type: 'special'}))
+                    ],
+                }));
+
+                setTeams(newTeams);
+                setGameState('playing');
+            };
+
+            const handleTeamInputChange = (index, value) => {
+                const newInputs = [...teamInputs];
+                newInputs[index] = value;
+                setTeamInputs(newInputs);
+            };
+
+            const addTeamInput = () => {
+                if (teamInputs.length < 4) setTeamInputs([...teamInputs, '']);
+            };
+
+            const removeTeamInput = (index) => {
+                if (teamInputs.length > 2) setTeamInputs(teamInputs.filter((_, i) => i !== index));
+            };
+
+            const rollDice = () => {
+                if (isRolling) return;
+                setIsRolling(true);
+
+                let counter = 0;
+                const interval = setInterval(() => {
+                    setDiceValue(Math.floor(Math.random() * 6) + 1);
+                    counter++;
+                    if (counter > 10) {
+                        clearInterval(interval);
+                        let finalValue = Math.floor(Math.random() * 6) + 1;
+                        if (diceMultiplier > 1) {
+                            finalValue *= diceMultiplier;
+                            showTempMessage(`✨ 骰子加倍！前進 ${finalValue} 格！`);
+                            setDiceMultiplier(1);
+                        }
+                        setDiceValue(finalValue);
+                        setIsRolling(false);
+                        movePlayer(finalValue);
+                    }
+                }, 80);
+            };
+
+            const movePlayer = (steps) => {
+                setTeams(prevTeams => {
+                    const newTeams = [...prevTeams];
+                    const player = newTeams[currentTurn];
+                    let newPosition = player.position + steps;
+                    
+                    if (newPosition >= BOARD_SIZE) {
+                        newPosition = newPosition % BOARD_SIZE;
+                        player.score += 50;
+                        player.laps += 1;
+                        showTempMessage(`🎉 ${player.name} 經過起點，獲得 50 分！`);
+                    }
+
+                    player.position = newPosition;
+                    setTimeout(() => handleLandOnTile(newPosition), 600);
+                    return newTeams;
+                });
+            };
+
+            const handleLandOnTile = (tileIndex) => {
+                const tile = GAME_TILES[tileIndex];
+                if (tile.type === 'start') {
+                    nextTurn();
+                } else if (tile.type === 'card') {
+                    const allCards = [...ATTACK_CARDS.map(c => ({...c, type: 'attack'})), ...SPECIAL_CARDS.map(c => ({...c, type: 'special'}))];
+                    const randomCard = allCards[Math.floor(Math.random() * allCards.length)];
+                    setTeams(prev => {
+                        const newTeams = [...prev];
+                        newTeams[currentTurn].cards.push(randomCard);
+                        return newTeams;
+                    });
+                    showTempMessage(`🎁 恭喜！獲得卡片：${randomCard.name}`);
+                    nextTurn();
+                } else {
+                    setActiveTask(tile);
+                }
+            };
+
+            const completeTask = (success) => {
+                if (success && activeTask) {
+                    setTeams(prev => {
+                        const newTeams = [...prev];
+                        newTeams[currentTurn].score += activeTask.points;
+                        return newTeams;
+                    });
+                }
+                setActiveTask(null);
+                nextTurn();
+            };
+
+            const nextTurn = () => setCurrentTurn((prev) => (prev + 1) % teams.length);
+            const endGame = () => setGameState('finished');
+            
+            const resetGame = () => {
+                setGameState('setup');
+                setTeams([]);
+                setCurrentTurn(0);
+                setTeamInputs(['長青組', '活力組']);
+                setDiceMultiplier(1);
+            };
+
+            const useCard = (card, targetTeamIdx = null) => {
+                let result;
+                if (card.type === 'attack') {
+                    if (targetTeamIdx === null || targetTeamIdx === currentTurn) return;
+                    result = card.effect(teams, currentTurn, targetTeamIdx);
+                } else {
+                    result = card.id === 'double_dice' ? card.effect(setDiceMultiplier) : card.effect(teams, currentTurn);
+                }
+
+                if (result.success) {
+                    if (result.newTeams) setTeams(result.newTeams);
+                    showTempMessage(result.msg);
+                    setTeams(prev => {
+                        const newTeams = [...prev];
+                        const cardIndex = newTeams[currentTurn].cards.findIndex(c => c.id === card.id);
+                        if (cardIndex > -1) newTeams[currentTurn].cards.splice(cardIndex, 1);
+                        return newTeams;
+                    });
+                    setShowCardModal(false);
+                } else {
+                    alert(result.msg);
+                }
+            };
+
+            if (gameState === 'setup') {
+                return <SetupScreen teamInputs={teamInputs} handleTeamInputChange={handleTeamInputChange} addTeamInput={addTeamInput} removeTeamInput={removeTeamInput} handleStartGame={handleStartGame} />;
+            }
+            
+            if (gameState === 'finished') {
+                return <FinishedScreen teams={teams} resetGame={resetGame} />;
+            }
+
+            const currentTeam = teams[currentTurn];
+
+            return (
+                <div className="min-h-screen bg-slate-100 flex flex-col font-sans overflow-hidden">
+                    <TaskModal activeTask={activeTask} completeTask={completeTask} />
+                    <CardModal showCardModal={showCardModal} setShowCardModal={setShowCardModal} currentTeam={currentTeam} useCard={useCard} teams={teams} />
+                    
+                    <header className="glass-panel sticky top-0 z-30 shadow-sm">
+                        <div className="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+                            <div className="flex items-center gap-3">
+                                <div className="bg-orange-500 text-white p-2 rounded-lg shadow-orange-200 shadow-md">
+                                    <Icons.Activity size={24} />
+                                </div>
+                                <h1 className="text-2xl font-bold text-gray-800 hidden md:block tracking-tight">長者運動大富翁</h1>
+                                <button onClick={endGame} className="bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-red-600 px-4 py-2 rounded-lg font-bold text-sm ml-2 transition-colors">
+                                    結束遊戲
+                                </button>
+                            </div>
+                            
+                            <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+                                {teams.map((team, idx) => (
+                                    <div key={idx} className={`flex flex-col md:flex-row items-center gap-2 px-4 py-2 rounded-xl border transition-all duration-300 ${idx === currentTurn ? `${team.color.bg} text-white shadow-lg scale-105` : 'bg-white border-gray-200 text-gray-500'}`}>
+                                        <div className="flex items-center gap-2">
+                                            <span className="font-bold whitespace-nowrap">{team.name}</span>
+                                        </div>
+                                        <span className={`font-black text-xl ${idx === currentTurn ? 'text-white' : 'text-gray-800'}`}>{team.score}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </header>
+
+                    <main className="flex-1 p-2 md:p-6 max-w-[1600px] mx-auto w-full flex flex-col lg:flex-row gap-6 overflow-hidden">
+                        
+                        <div className="flex-1 glass-panel rounded-[2rem] p-4 shadow-xl overflow-y-auto order-2 lg:order-1 h-[calc(100vh-180px)] lg:h-auto">
+                            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 gap-3 pb-20 lg:pb-0">
+                                {GAME_TILES.map((tile) => (
+                                    <BoardTile key={tile.id} tile={tile} playersHere={teams.filter(t => t.position === tile.id)} />
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="lg:w-96 w-full flex flex-col gap-4 order-1 lg:order-2 shrink-0 z-20">
+                            <div className="bg-white rounded-[2.5rem] p-6 shadow-2xl border border-white/50 relative overflow-hidden">
+                                <div className={`absolute top-0 left-0 w-full h-32 ${currentTeam.color.bg} opacity-10 rounded-b-[50%] scale-150 -translate-y-10`}></div>
+                                
+                                <div className="relative flex flex-col items-center">
+                                    <span className="text-gray-400 font-bold uppercase tracking-widest text-xs mb-2">Current Turn</span>
+                                    <div className={`text-4xl font-black mb-6 px-8 py-4 rounded-2xl ${currentTeam.color.bg} text-white shadow-lg shadow-gray-200 w-full text-center truncate`}>
+                                        {currentTeam.name}
+                                    </div>
+
+                                    <button
+                                        onClick={() => setShowCardModal(true)}
+                                        disabled={isRolling || currentTeam.cards.length === 0}
+                                        className={`mb-6 w-full py-4 px-4 rounded-xl font-bold text-lg flex items-center justify-center gap-2 border-2 transition-all ${
+                                            isRolling || currentTeam.cards.length === 0 
+                                            ? 'bg-gray-50 border-gray-100 text-gray-300 cursor-not-allowed' 
+                                            : 'bg-white border-purple-200 text-purple-600 hover:bg-purple-50 hover:border-purple-300 shadow-sm'
+                                        }`}
+                                    >
+                                        <Icons.Sparkles size={20} className={currentTeam.cards.length > 0 ? "text-yellow-500 fill-yellow-500" : ""} /> 
+                                        我的道具卡 
+                                        <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-md text-sm">{currentTeam.cards.length}</span>
+                                    </button>
+                                    
+                                    <div className="relative mb-8 group cursor-pointer" onClick={rollDice}>
+                                        <div className={`w-32 h-32 bg-gradient-to-br from-white to-gray-100 border-4 border-white rounded-3xl flex items-center justify-center text-7xl font-black shadow-[0_10px_30px_rgba(0,0,0,0.1)] transition-all transform ${isRolling ? 'animate-bounce scale-95' : 'group-hover:scale-105 group-hover:rotate-3'}`}>
+                                            <span className="bg-clip-text text-transparent bg-gradient-to-br from-gray-700 to-gray-900">{diceValue}</span>
+                                        </div>
+                                        {diceMultiplier > 1 && (
+                                            <div className="absolute -top-4 -right-4 bg-gradient-to-r from-red-500 to-pink-500 text-white text-sm font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse border-2 border-white transform rotate-12">
+                                            x{diceMultiplier} 倍數
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        onClick={rollDice}
+                                        disabled={isRolling}
+                                        className={`w-full text-2xl font-bold py-5 px-6 rounded-2xl shadow-xl transition-all transform active:scale-95 flex items-center justify-center gap-3 ${
+                                            isRolling 
+                                            ? 'bg-gray-200 text-gray-400 cursor-not-allowed' 
+                                            : 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-orange-200'
+                                        }`}
+                                    >
+                                        {isRolling ? '轉動中...' : '🎲 擲骰子'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            {showMessage && (
+                                <div className="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-900/90 text-white px-8 py-4 rounded-full shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-5 z-50 flex items-center gap-3">
+                                    <span className="text-2xl">📢</span>
+                                    <span className="font-bold text-lg tracking-wide">{showMessage}</span>
+                                </div>
+                            )}
+                        </div>
+                    </main>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ElderlyMonopoly />);
+    </script>
+</body>
+</html>
